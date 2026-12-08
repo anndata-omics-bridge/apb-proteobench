@@ -36,19 +36,25 @@ ABUNDANCE_KEYS: dict[AbundanceNormalization, str] = {
     "run_setting": "normalized_intensity",
 }
 """The ``abundance`` key that names each module normalization."""
-FASTA_CATALOGUE = "fasta_peptides_alpha"
-"""The apb-catalog set of apb-fasta's peptide verification: species and contaminants."""
-
 type ProteinSource = Literal["matched", "vendor"]
 """Which proteins decide a feature's species and contaminants, both resolved by apb-fasta.
 
 ``matched``: the FASTA proteins containing the peptide; ``vendor``: the proteins the vendor
 reports for it, as ProteoBench decides.
 """
-_PROTEIN_COLUMNS: dict[ProteinSource, tuple[str, str]] = {
-    "matched": ("fasta_matching_organisms", "fasta_matches_contaminant"),
-    "vendor": ("reported_member_organisms", "reported_members_contaminant"),
+PROTEIN_SETS: dict[ProteinSource, str] = {
+    "matched": "proteobench_fasta_alpha",
+    "vendor": "proteobench_vendor_alpha",
 }
+"""The apb-catalog set each protein source reads organisms, contaminants, decoys and proteins
+from; both sets have the same keys."""
+_PREFIXES: dict[ProteinSource, str] = {"matched": "pbf", "vendor": "pbv"}
+"""Each set's prefix: a prefixed key never falls back to a vendor column of the key's name."""
+_VENDOR_CONTAMINANT_KEYS: dict[ProteinSource, tuple[str, ...]] = {
+    "matched": (),
+    "vendor": ("contaminant_vendor",),
+}
+"""The contaminant keys the vendor marks, ORed with apb-fasta's ``contaminant_fasta``."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,17 +244,7 @@ def extract_layer(
         ) from error
     _require_layer(level, layer_name)
     feature = _single_feature_key(level)
-    assignment = _var_role(level, "protein_assignment")
-    if proteins == "vendor":  # apb-fasta resolves the vendor's proteins from this column
-        _var_role(level, "fasta_accessions")
-    organisms, contaminant = _PROTEIN_COLUMNS[proteins]
-    if FASTA_CATALOGUE not in DataCatalog.answering_sets(parsed):
-        raise ValueError("ProteoBench scoring requires apb-fasta peptide verification")
-    fasta = DataCatalog(parsed, FASTA_CATALOGUE).levels[level_name].var
-    matched_organisms, contaminants = fasta.get(organisms), fasta.get(contaminant)
-    if matched_organisms is None or contaminants is None:
-        raise ValueError(f"apb-fasta's peptide verification lacks {organisms} or {contaminant}")
-    markings = _vendor_markings(level)
+    found, _ = _protein_inputs(parsed, level_name, proteins)
     matrix = (
         level.layers[layer_name].quantitative_values().to_numpy().astype(np.float64, copy=False).T
     )
@@ -259,19 +255,68 @@ def extract_layer(
             observations=level.obs.frame.to_pandas(),
             matrix=matrix,
             feature_ids=pd.Index(level.var.frame.get_column(feature).cast(pl.String).to_list()),
-            reported_proteins=level.var.frame.get_column(assignment).to_pandas(),
-            matched_organisms=matched_organisms.to_pandas(),
-            contaminants=contaminants.to_numpy()
-            | markings.get_column("apb_Contaminant").to_numpy(),
-            decoys=markings.get_column("apb_Decoy").to_numpy(),
+            reported_proteins=found.proteins.to_pandas(),
+            matched_organisms=found.organisms.to_pandas(),
+            contaminants=found.contaminants,
+            decoys=found.decoys,
             level=level_name,
         ),
         roles=ResolvedRoles(
-            proteins=assignment,
+            proteins=found.proteins_field,
             feature=feature,
             intensity=layer_name,
         ),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _ProteinInputs:
+    """What one protein source's catalog set answers on the scored level."""
+
+    organisms: pl.Series
+    contaminants: NDArray[np.bool_]
+    decoys: NDArray[np.bool_]
+    proteins: pl.Series
+    proteins_field: str
+    """The field ``proteins`` names in the level's ``var`` slot; ``table/column`` in ``varm``."""
+
+
+def _protein_inputs(
+    parsed: ParsedLevels, level_name: str, proteins: ProteinSource, /
+) -> tuple[_ProteinInputs, DataCatalog]:
+    """Read organisms, contaminants, decoys and proteins through the source's catalog set.
+
+    ``organisms``, ``contaminant_fasta`` and ``proteins`` are required: the lookup raises, and
+    names ``apb-fasta verify-peptides`` when it has not run. ``decoy`` and the vendor's
+    contaminant keys have a row only for vendors whose rule reads the mark; without one the
+    vendor marks none, and every feature is false. Returns the catalog too, whose snapshot
+    records these lookups.
+    """
+    prefix = _PREFIXES[proteins]
+    catalog = DataCatalog(parsed, PROTEIN_SETS[proteins])
+    var = catalog.levels[level_name].var
+    rows = parsed.levels[level_name].var.frame.height
+    contaminants = _flags(var[f"{prefix}:contaminant_fasta"])
+    for key in _VENDOR_CONTAMINANT_KEYS[proteins]:
+        contaminants = contaminants | _marked(var.get(f"{prefix}:{key}"), rows)
+    found = _ProteinInputs(
+        organisms=var[f"{prefix}:organisms"],
+        contaminants=contaminants,
+        decoys=_marked(var.get(f"{prefix}:decoy"), rows),
+        proteins=var[f"{prefix}:proteins"],
+        proteins_field=var.name(f"{prefix}:proteins"),
+    )
+    return found, catalog
+
+
+def _flags(values: pl.Series) -> NDArray[np.bool_]:
+    """A boolean column as a NumPy mask."""
+    return values.to_numpy()
+
+
+def _marked(values: pl.Series | None, rows: int) -> NDArray[np.bool_]:
+    """A vendor mark the catalog answers, or no mark on any feature when it has no row."""
+    return np.zeros(rows, dtype=np.bool_) if values is None else _flags(values)
 
 
 def persist_results(
@@ -284,7 +329,9 @@ def persist_results(
 
     ``chosen``, the layer a module's abundance normalization selected, adds a summary entry
     that needs attention when the catalogue did not find it, and stores the catalogue's
-    snapshot under ``metadata["catalog"]["abundance_alpha"]``.
+    snapshot under ``metadata["catalog"]["abundance_alpha"]``. The protein source's set
+    snapshot, recording the organisms, contaminants, decoys and proteins it answered, is stored
+    under its set's name.
     """
     if not results:
         raise ValueError("cannot persist an empty ProteoBench layer result")
@@ -337,6 +384,8 @@ def persist_results(
         annotation_tables=deepcopy(parsed.annotation_tables),
         feature_relations=deepcopy(parsed.feature_relations),
     )
+    _, proteins = _protein_inputs(parsed, first.level_name, first.proteins)
+    scored = attach_snapshot(scored, proteins.snapshot())
     return scored if chosen is None else attach_snapshot(scored, chosen.snapshot)
 
 
@@ -425,21 +474,6 @@ def _single_feature_key(level: ParsedLevel) -> str:
             f"got {list(level.var.key_columns)}"
         )
     return level.var.key_columns[0]
-
-
-def _vendor_markings(level: ParsedLevel) -> pl.DataFrame:
-    """The decoys and contaminants apb2 marked from the vendor's own output."""
-    missing = sorted({"apb_Decoy", "apb_Contaminant"} - set(level.var.frame.columns))
-    if missing:
-        raise ValueError(f"ProteoBench scoring requires apb2's vendor markings; missing {missing}")
-    return level.var.frame.select("apb_Decoy", "apb_Contaminant")
-
-
-def _var_role(level: ParsedLevel, role: str) -> str:
-    value = level.var.roles.get(role)
-    if not isinstance(value, str) or value not in level.var.frame.columns:
-        raise ValueError(f"ProteoBench scoring requires a stored {role} column role")
-    return value
 
 
 def _require_available_storage(level: ParsedLevel) -> None:

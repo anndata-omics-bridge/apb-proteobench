@@ -198,7 +198,11 @@ def test_annotation_scoring_and_roundtrip_through_every_apb_format(
     ]
     layer = _object(_object(_object(stored["result"])["scoring"])["Intensity"])
     assert _object(layer["scores"])["nr_feature"] == 3
-    assert _object(layer["column_roles"])["Proteins"] == "var:Protein_Ids"
+    assert (
+        _object(layer["column_roles"])["Proteins"]
+        == "var:fasta_validation/fasta_matching_protein_ids"
+    )
+    assert "proteobench_fasta_alpha" in _object(restored.metadata["catalog"])
     assert (
         provenance["annotation"]
         == _object(_object(baseline.metadata["proteobench"])["provenance"])["annotation"]

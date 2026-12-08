@@ -75,7 +75,8 @@ class ProteoBenchAnalyzer:
         ``abundance`` set names for it, or the primary layer when the set names none.
         ``proteins`` picks which proteins decide species and contaminants: ``"matched"``, the
         FASTA proteins containing the peptide, or ``"vendor"``, the proteins the vendor reports,
-        as ProteoBench decides. Both add the contaminants apb2 marked ``apb_Contaminant``.
+        as ProteoBench decides. Each reads apb-catalog's ``proteobench_fasta_alpha`` or
+        ``proteobench_vendor_alpha`` set; ``"vendor"`` adds the contaminants the vendor marks.
         """
         self._annotation_parser = ProteoBenchAnnotationParser(module)
         self._configuration = module.settings

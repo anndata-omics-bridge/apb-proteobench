@@ -32,7 +32,7 @@ class QuantitativeLevelInput:
     reported_proteins: pd.Series
     matched_organisms: pd.Series
     contaminants: NDArray[np.bool_]
-    """Contaminant by the FASTA (apb-fasta) or by the vendor's own marking (``apb_Contaminant``)."""
+    """Contaminant by the FASTA (apb-fasta) or, for vendor proteins, by the vendor's own mark."""
     decoys: NDArray[np.bool_]
-    """Marked decoy by the vendor (``apb_Decoy``)."""
+    """Marked decoy by the vendor; false throughout when the vendor marks none."""
     level: QuantificationLevel

@@ -55,7 +55,7 @@ A module that sets `abundance_normalization`, such as `dia_plasma`, changes what
 
 ## Choose the proteins that decide
 
-`proteins="matched"`, the default, decides species and contaminants from the FASTA proteins containing the peptide; `proteins="vendor"` from the proteins the vendor reports, as ProteoBench does. apb-fasta resolves both. Scoring provenance records the choice under `proteins`:
+`proteins="matched"`, the default, decides species and contaminants from the FASTA proteins containing the peptide; `proteins="vendor"` from the proteins the vendor reports, as ProteoBench does, adding the contaminants the vendor marks. apb-fasta resolves both. Each choice reads one apb-catalog set, `proteobench_fasta_alpha` or `proteobench_vendor_alpha`, with the same keys. Scoring provenance records the choice under `proteins`:
 
 ```python
 result = ProteoBenchAnalyzer(module, proteins="vendor").analyze(parsed)

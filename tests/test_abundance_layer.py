@@ -99,7 +99,9 @@ def test_a_named_layer_overrides_the_module_normalization(tmp_path: Path) -> Non
 
     assert list(result.layers) == ["Precursor_Normalised"]
     assert _entry(result) is None
-    assert "catalog" not in result.parsed.metadata
+    catalog = result.parsed.metadata["catalog"]
+    assert isinstance(catalog, dict)
+    assert set(catalog) == {"proteobench_fasta_alpha"}
 
 
 def test_an_unset_normalization_stays_out_of_the_hashed_settings(tmp_path: Path) -> None:

@@ -29,7 +29,7 @@ The closest `AGENTS.md` wins. Explicit user instructions override this file.
 - `configuration/` is the inward Pydantic/TOML/SDRF boundary and imports no outer package module; it reads SDRFs only through `apb2.api.SdrfSource`.
 - `cli/result_performance.py` and `cli/timings.py` write the CLI's compatibility and timing files
   from completed values; they import neither the CLI application nor its presentation.
-- APB2 is an inward dependency through its public facades; APB2 must never import this package.
+- APB2 is an inward dependency through `apb2.api`; APB2 must never import this package.
 - Import `ParsedLevels` from `apb2.api` in the public API. Only the CLI may import APB2 compilation,
   quantification-level, and result-I/O operations; only integration may import lower-level result
   types and projection helpers.

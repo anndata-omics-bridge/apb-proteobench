@@ -1,5 +1,14 @@
 # Changes
 
+## 2026-12-08
+
+- **Breaking:** scoring reads every column through apb-catalog: `--proteins matched` the set `proteobench_fasta_alpha`, `--proteins vendor` the set `proteobench_vendor_alpha`, both with the keys `organisms`, `contaminant_fasta`, `decoy` and `proteins`; the vendor set adds `contaminant_vendor`. No column role and no fixed column name is read, so FragPipe, PEAKS and i2MassChroQ results, whose rules lost `protein_assignment` in apb2 `68d4d51`, score again
+- **Breaking:** `--proteins matched` no longer adds the vendor's own contaminant mark (`apb_Contaminant`); contaminants come from the FASTA alone. `--proteins vendor` keeps it
+- **Breaking:** the reported proteins are the set's `proteins`: the FASTA proteins containing the peptide for `matched`, the vendor's protein list for `vendor` (DIA-NN `Protein_Ids`, not `Protein_Group`). `column_roles.Proteins` follows, and the ProteoBot `id` and `intermediate_hash` change with them
+- A software that marks no decoys has no `decoy` row; its features are not decoys
+- The chosen set's snapshot is stored under the root `catalog` record
+- Requires apb-catalog with `proteobench_fasta_alpha` and `proteobench_vendor_alpha`
+
 ## 2026-11-21, release 0.2.0
 
 - Releases every change below since 0.1.1, among them breaking ones: ProteoBench record schema 4, generic names for the plasma metrics, `--contaminants` and `--proteins` choices, the module key `abundance_normalization`

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+from apb2.api import ParsedLevels, packaged_rule_declarations
 from scipy import sparse
 
 from apb_proteobench.calculation.contracts import QuantitativeLevelInput
@@ -49,13 +50,45 @@ def test_a_vendor_decoy_is_excluded_like_a_contaminant() -> None:
     assert result.varm["included"].tolist() == [False, True, True, False, False, False]
 
 
-def test_scoring_refuses_a_result_without_vendor_markings() -> None:
-    parsed = parsed_result()
-    level = parsed.levels["peptidoform_ion"]
-    level.var.frame = level.var.frame.drop("apb_Decoy")
+def _vendor_shaped(rule: str, protein_column: str) -> ParsedLevels:
+    """The shared result bound to another vendor's rule, its protein list in that vendor's column.
 
-    with pytest.raises(ValueError, match=r"vendor markings; missing \['apb_Decoy'\]"):
-        extract_layer(parsed, module_settings(), "Intensity", "matched")
+    The level carries no column roles: scoring finds every column through apb-catalog.
+    """
+    parsed = parsed_result(rule_json=packaged_rule_declarations()[(rule, "peptidoform_ion")][0])
+    level = parsed.levels["peptidoform_ion"]
+    level.var.frame = level.var.frame.rename({"Protein_Ids": protein_column})
+    return parsed
+
+
+def test_a_vendor_that_marks_no_decoys_has_none_in_either_variant() -> None:
+    # PEAKS marks no decoys, so neither set has a decoy row for it; a stray mark is not read.
+    parsed = _vendor_shaped("peaks/rules.json", "Accession")
+    level = parsed.levels["peptidoform_ion"]
+    level.var.frame = level.var.frame.with_columns(
+        pl.Series("apb_Decoy", [True, False, False, False, False, False])
+    )
+
+    for proteins in ("matched", "vendor"):
+        calculation = extract_layer(parsed, module_settings(), "Intensity", proteins).calculation
+        assert not calculation.decoys.any()
+
+
+def test_vendor_proteins_add_the_vendor_contaminant_mark_matched_proteins_do_not() -> None:
+    # FragPipe marks decoys and contaminants itself; only the vendor variant reads its mark.
+    parsed = _vendor_shaped("fragpipe/rules.json", "Protein")
+    level = parsed.levels["peptidoform_ion"]
+    level.var.frame = level.var.frame.with_columns(
+        pl.Series("apb_Decoy", [True, False, False, False, False, False]),
+        pl.Series("apb_Contaminant", [False, True, False, False, False, False]),
+    )
+
+    matched = extract_layer(parsed, module_settings(), "Intensity", "matched").calculation
+    vendor = extract_layer(parsed, module_settings(), "Intensity", "vendor").calculation
+
+    assert matched.contaminants.tolist() == [False, False, False, True, False, False]
+    assert vendor.contaminants.tolist() == [False, True, False, True, False, False]
+    assert matched.decoys.tolist() == vendor.decoys.tolist() == [True] + [False] * 5
 
 
 def test_vendor_proteins_decide_species_and_contaminants_from_the_reported_members() -> None:
@@ -76,13 +109,28 @@ def test_vendor_proteins_decide_species_and_contaminants_from_the_reported_membe
     assert vendor.contaminants.tolist() == [False, False, True, False, False, False]
 
 
-def test_vendor_proteins_require_the_fasta_accessions_role() -> None:
-    parsed = parsed_result()
+def test_each_variant_reads_its_own_proteins_without_a_protein_assignment_role() -> None:
+    # i2MassChroQ lists matched proteins and infers no group: no protein_assignment role.
+    parsed = _vendor_shaped("i2masschroq/rules.json", "proteins")
     level = parsed.levels["peptidoform_ion"]
-    level.var.roles = {"protein_assignment": "Protein_Ids"}
+    level.varm["fasta_validation"] = level.varm["fasta_validation"].with_columns(
+        pl.Series("fasta_matching_protein_ids", [f"sp|F{index}|X" for index in range(6)])
+    )
 
-    with pytest.raises(ValueError, match="requires a stored fasta_accessions column role"):
-        extract_layer(parsed, module_settings(), "Intensity", "vendor")
+    matched = extract_layer(parsed, module_settings(), "Intensity", "matched")
+    vendor = extract_layer(parsed, module_settings(), "Intensity", "vendor")
+
+    assert matched.calculation.reported_proteins.tolist()[0] == "sp|F0|X"
+    assert vendor.calculation.reported_proteins.tolist()[0] == "P1_HUMAN"
+    assert matched.roles.proteins == "fasta_validation/fasta_matching_protein_ids"
+    assert vendor.roles.proteins == "proteins"
+
+
+def test_scoring_names_apb_fasta_when_peptide_verification_has_not_run() -> None:
+    parsed = dataclasses.replace(parsed_result(), metadata={})
+
+    with pytest.raises(LookupError, match="apb-fasta verify-peptides"):
+        extract_layer(parsed, module_settings(), "Intensity", "matched")
 
 
 def test_hy_uses_the_same_configuration_driven_calculation() -> None:

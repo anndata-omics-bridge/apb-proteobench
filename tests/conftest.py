@@ -117,7 +117,7 @@ def parsed_result(
             }
         ),
         ("feature",),
-        {"protein_assignment": "Protein_Ids", "fasta_accessions": "Protein_Ids"},
+        {},
         primary_layer=layers[0],
         abundance={name: pl.DataFrame(matrix.T, orient="row") for name in layers},
         uns=uns,
@@ -126,6 +126,7 @@ def parsed_result(
                 {
                     "fasta_matching_organisms": inputs.matched_organisms.tolist(),
                     "fasta_matches_contaminant": inputs.contaminants,
+                    "fasta_matching_protein_ids": proteins,
                     "reported_member_organisms": inputs.matched_organisms.tolist(),
                     "reported_members_contaminant": inputs.contaminants,
                 }
