@@ -8,6 +8,7 @@
 - A software that marks no decoys has no `decoy` row; its features are not decoys
 - The chosen set's snapshot is stored under the root `catalog` record
 - Requires apb-catalog with `proteobench_fasta_alpha` and `proteobench_vendor_alpha`
+- The files the CLI writes, `scores.json`, `result_performance.csv`, the ProteoBot JSON and the timing files, get the mode `open()` gives under the umask instead of `mkstemp`'s owner-only `0600`, so a file server running as another user reads them
 
 ## 2026-11-21, release 0.2.0
 

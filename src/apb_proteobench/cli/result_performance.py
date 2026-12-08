@@ -323,6 +323,7 @@ def _stage_csv(frame: pd.DataFrame, target: Path) -> Path:
             delete=False,
         ) as handle:
             temporary = Path(handle.name)
+            os.fchmod(handle.fileno(), _new_file_mode())
             frame.to_csv(handle, index=False, lineterminator="\n")
             _flush(handle)
         return temporary
@@ -345,6 +346,7 @@ def _stage_json(datapoint: Mapping[str, object], target: Path) -> Path:
             delete=False,
         ) as handle:
             temporary = Path(handle.name)
+            os.fchmod(handle.fileno(), _new_file_mode())
             json.dump(dict(datapoint), handle, ensure_ascii=False, indent=2, allow_nan=False)
             handle.write("\n")
             _flush(handle)
@@ -353,6 +355,17 @@ def _stage_json(datapoint: Mapping[str, object], target: Path) -> Path:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
         raise
+
+
+def _new_file_mode() -> int:
+    """The mode ``open()`` gives a new file under the process umask, e.g. 0o644 under 022.
+
+    ``mkstemp`` creates its file owner-only; published outputs get this mode instead, so a file
+    server running as another user can read them.
+    """
+    umask = os.umask(0)
+    os.umask(umask)
+    return 0o666 & ~umask
 
 
 def _flush(handle: _Syncable) -> None:
