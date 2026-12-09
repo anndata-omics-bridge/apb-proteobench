@@ -1,5 +1,9 @@
 # Changes
 
+## 2026-12-09
+
+- The dependency is `apb2[duckdb]`: apb2 0.1.4 made DuckDB an extra, so `pip install apb-proteobench` left `.duckdb` targets failing with "DuckDB result I/O requires pip install 'apb2[duckdb]'"
+
 ## 2026-12-08
 
 - **Breaking:** scoring reads every column through apb-catalog: `--proteins matched` the set `proteobench_fasta_alpha`, `--proteins vendor` the set `proteobench_vendor_alpha`, both with the keys `organisms`, `contaminant_fasta`, `decoy` and `proteins`; the vendor set adds `contaminant_vendor`. No column role and no fixed column name is read, so FragPipe, PEAKS and i2MassChroQ results, whose rules lost `protein_assignment` in apb2 `68d4d51`, score again
