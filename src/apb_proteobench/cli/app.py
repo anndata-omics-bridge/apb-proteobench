@@ -393,7 +393,7 @@ def run_entrapment(
 ) -> int:
     """Score one entrapment module: FDP estimates for every precursor q-value.
 
-    The result offers its q-values through apb-catalog's proteobench_entrapment set, by key
+    The result offers its q-values through apb-catalog's proteobench set, by key
     and location; each is scored as ``<location>.<key>``. Labels and pairs come from the entrapment FASTA, or from its Parquet
     protein database written by protein-fasta database.
     --timings-dir records internal operation timings outside the scored result.

@@ -101,7 +101,7 @@ def test_a_named_layer_overrides_the_module_normalization(tmp_path: Path) -> Non
     assert _entry(result) is None
     catalog = result.parsed.metadata["catalog"]
     assert isinstance(catalog, dict)
-    assert set(catalog) == {"proteobench_fasta_alpha"}
+    assert set(catalog) == {"proteobench"}
 
 
 def test_an_unset_normalization_stays_out_of_the_hashed_settings(tmp_path: Path) -> None:

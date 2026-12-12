@@ -28,8 +28,10 @@ from apb_proteobench.calculation.mapping import render_proteobench_features
 from apb_proteobench.configuration.entrapment import EntrapmentModuleSettings
 from apb_proteobench.configuration.schema import QuantificationLevel
 
-CATALOGUE = "proteobench_entrapment_alpha"
+CATALOGUE = "proteobench"
 """The apb-catalog set naming each precursor q-value a result offers, by key and location."""
+Q_VALUE_KEYS = frozenset({"q_value", "library_q_value"})
+"""The keys of ``CATALOGUE`` that entrapment ranks by; its other keys serve quantification."""
 _STORAGE_KEY = "proteobench"
 DIAGNOSTICS_SLOT = f"{_STORAGE_KEY}:entrapment"
 """The ``varm`` slot holding each precursor's label, pair and best value of each q-value."""
@@ -105,8 +107,8 @@ def _precursors(
     if level_name not in catalog.levels:
         raise EntrapmentError(f"the result has no {level_name} level")
     found = catalog.levels[level_name]
-    offered = [("layers", key) for key in sorted(found.layers.keys())] + [
-        ("var", key) for key in sorted(found.var.keys())
+    offered = [("layers", key) for key in sorted(Q_VALUE_KEYS & found.layers.keys())] + [
+        ("var", key) for key in sorted(Q_VALUE_KEYS & found.var.keys())
     ]
     names = tuple(f"{location}.{key}" for location, key in offered)
     if not names:

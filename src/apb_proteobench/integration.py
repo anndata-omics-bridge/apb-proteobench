@@ -42,19 +42,17 @@ type ProteinSource = Literal["matched", "vendor"]
 ``matched``: the FASTA proteins containing the peptide; ``vendor``: the proteins the vendor
 reports for it, as ProteoBench decides.
 """
-PROTEIN_SETS: dict[ProteinSource, str] = {
-    "matched": "proteobench_fasta_alpha",
-    "vendor": "proteobench_vendor_alpha",
-}
-"""The apb-catalog set each protein source reads organisms, contaminants, decoys and proteins
-from; both sets have the same keys."""
-_PREFIXES: dict[ProteinSource, str] = {"matched": "pbf", "vendor": "pbv"}
-"""Each set's prefix: a prefixed key never falls back to a vendor column of the key's name."""
-_VENDOR_CONTAMINANT_KEYS: dict[ProteinSource, tuple[str, ...]] = {
+PROTEIN_SET = "proteobench"
+"""The apb-catalog set both protein sources read organisms, contaminants, decoys and proteins
+from; a source's own keys start with its name, as ``matched_organisms`` and
+``vendor_organisms``."""
+_PREFIX = "pb"
+"""The set's prefix: a prefixed key never falls back to a vendor column of the key's name."""
+_MARKED_CONTAMINANT_KEYS: dict[ProteinSource, tuple[str, ...]] = {
     "matched": (),
-    "vendor": ("contaminant_vendor",),
+    "vendor": ("marked_contaminant",),
 }
-"""The contaminant keys the vendor marks, ORed with apb-fasta's ``contaminant_fasta``."""
+"""The contaminant keys the vendor marks, ORed with apb-fasta's ``<source>_contaminant``."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -284,27 +282,27 @@ class _ProteinInputs:
 def _protein_inputs(
     parsed: ParsedLevels, level_name: str, proteins: ProteinSource, /
 ) -> tuple[_ProteinInputs, DataCatalog]:
-    """Read organisms, contaminants, decoys and proteins through the source's catalog set.
+    """Read organisms, contaminants, decoys and proteins through the source's catalog keys.
 
-    ``organisms``, ``contaminant_fasta`` and ``proteins`` are required: the lookup raises, and
+    ``<source>_organisms``, ``_contaminant`` and ``_proteins`` are required: the lookup raises, and
     names ``apb-fasta verify-peptides`` when it has not run. ``decoy`` and the vendor's
     contaminant keys have a row only for vendors whose rule reads the mark; without one the
     vendor marks none, and every feature is false. Returns the catalog too, whose snapshot
     records these lookups.
     """
-    prefix = _PREFIXES[proteins]
-    catalog = DataCatalog(parsed, PROTEIN_SETS[proteins])
+    own = f"{_PREFIX}:{proteins}"
+    catalog = DataCatalog(parsed, PROTEIN_SET)
     var = catalog.levels[level_name].var
     rows = parsed.levels[level_name].var.frame.height
-    contaminants = _flags(var[f"{prefix}:contaminant_fasta"])
-    for key in _VENDOR_CONTAMINANT_KEYS[proteins]:
-        contaminants = contaminants | _marked(var.get(f"{prefix}:{key}"), rows)
+    contaminants = _flags(var[f"{own}_contaminant"])
+    for key in _MARKED_CONTAMINANT_KEYS[proteins]:
+        contaminants = contaminants | _marked(var.get(f"{_PREFIX}:{key}"), rows)
     found = _ProteinInputs(
-        organisms=var[f"{prefix}:organisms"],
+        organisms=var[f"{own}_organisms"],
         contaminants=contaminants,
-        decoys=_marked(var.get(f"{prefix}:decoy"), rows),
-        proteins=var[f"{prefix}:proteins"],
-        proteins_field=var.name(f"{prefix}:proteins"),
+        decoys=_marked(var.get(f"{_PREFIX}:decoy"), rows),
+        proteins=var[f"{own}_proteins"],
+        proteins_field=var.name(f"{own}_proteins"),
     )
     return found, catalog
 
@@ -329,9 +327,9 @@ def persist_results(
 
     ``chosen``, the layer a module's abundance normalization selected, adds a summary entry
     that needs attention when the catalogue did not find it, and stores the catalogue's
-    snapshot under ``metadata["catalog"]["abundance_alpha"]``. The protein source's set
+    snapshot under ``metadata["catalog"]["abundance_alpha"]``. The ``proteobench`` set's
     snapshot, recording the organisms, contaminants, decoys and proteins it answered, is stored
-    under its set's name.
+    under ``metadata["catalog"]["proteobench"]``.
     """
     if not results:
         raise ValueError("cannot persist an empty ProteoBench layer result")

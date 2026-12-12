@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-12
+
+- **Breaking:** apb-catalog merges `proteobench_entrapment_alpha`, `proteobench_fasta_alpha` and `proteobench_vendor_alpha` into one set, `proteobench`. Entrapment reads its `q_value` and `library_q_value`; `--proteins matched` reads `matched_organisms`, `matched_contaminant` and `matched_proteins`, `--proteins vendor` their `vendor_` counterparts plus `marked_contaminant`; both read `decoy`. The catalog snapshot sits under `metadata["catalog"]["proteobench"]`
+- Requires apb-catalog with the `proteobench` set
+
 ## 2026-12-09
 
 - The dependency is `apb2[duckdb]`: apb2 0.1.4 made DuckDB an extra, so `pip install apb-proteobench` left `.duckdb` targets failing with "DuckDB result I/O requires pip install 'apb2[duckdb]'"
