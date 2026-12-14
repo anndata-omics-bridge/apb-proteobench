@@ -185,7 +185,7 @@ def _changed_metrics(
     As in ProteoBench, an empty row subset scores 0.0.
     """
     changed = selected if unchanged is None else selected.filter(pl.col("species") != unchanged)
-    per_species = changed.group_by("species").agg(**_ABS_EPSILON)
+    per_species = changed.group_by("species").agg(**_ABS_EPSILON).sort("species")
     counts = dict(selected.group_by("species").len().iter_rows())
     metrics: dict[str, ScoreMetric] = {"nr_quantified_changed": changed.height}
     metrics |= {f"nr_quantified_{name}": counts.get(name, 0) for name in species}
@@ -249,6 +249,9 @@ def _species_metrics(selected: pd.DataFrame) -> dict[str, float]:
         pl.col("median_precision").median().alias("median_abs_epsilon_precision_global"),
         pl.col("mean_precision").mean().alias("mean_abs_epsilon_precision_global"),
     ).row(0, named=True)
+    # Hash grouping returns species in arbitrary order. Fix the reduction order
+    # so a retry serializes exactly the same means and species fields.
+    per_species = per_species.sort("species")
     equal_species = per_species.select(
         pl.col("median_abs_epsilon").mean().alias("median_abs_epsilon_eq_species"),
         pl.col("mean_abs_epsilon").mean().alias("mean_abs_epsilon_eq_species"),

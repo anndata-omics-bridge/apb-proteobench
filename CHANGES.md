@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sort species before averaging so repeat submissions produce identical floating-point metrics.
+
 - Paired FDP now compares best ranks within each modified peptide pair and precursor charge. Equal q-values still share a rank.
 
 - Added `dia_astral_lowinput` and `dia_timstof_lowinput` for twelve-run HYE scoring. The archived HY module remains available as `dia_singlecell`.
