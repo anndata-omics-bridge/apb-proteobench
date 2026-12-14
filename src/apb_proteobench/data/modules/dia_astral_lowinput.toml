@@ -1,0 +1,34 @@
+# Sample design, species quantities and run files live in the module SDRF.
+# This file holds the scoring settings the SDRF cannot express.
+sdrf = "dia_astral_lowinput.sdrf.tsv"
+
+[species.YEAST]
+organism = "saccharomyces cerevisiae"
+suffix = "_YEAST"
+color = "#88ccef"
+
+[species.ECOLI]
+organism = "escherichia coli"
+suffix = "_ECOLI"
+color = "#cc6777"
+
+[species.HUMAN]
+organism = "homo sapiens"
+suffix = "_HUMAN"
+color = "#ddcc77"
+
+[general]
+"min_count_multispec" = 1
+"level" = "peptidoform_ion"
+"default_cutoff_min_feature" = 6
+"max_nr_observed" = 12
+
+[reference_database]
+# Reference protein database used to validate uploaded protein identifiers.
+# Read by proteobench.validation (ModuleValidationConfig).
+"fasta_url" = "https://proteobench.cubimed.rub.de/fasta/ProteoBenchFASTA_MixedSpecies_HYE.zip"
+
+[validation]
+# Validation profile applied to submissions for this module.
+# Resolved by proteobench.validation (ModuleValidationConfig.from_parse_settings).
+"profile" = "quant_lfq"

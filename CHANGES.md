@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Added `dia_astral_lowinput` and `dia_timstof_lowinput` for twelve-run HYE scoring. The archived HY module remains available as `dia_singlecell`.
+
 ## 2026-12-12
 
 - **Breaking:** apb-catalog merges `proteobench_entrapment_alpha`, `proteobench_fasta_alpha` and `proteobench_vendor_alpha` into one set, `proteobench`. Entrapment reads its `q_value` and `library_q_value`; `--proteins matched` reads `matched_organisms`, `matched_contaminant` and `matched_proteins`, `--proteins vendor` their `vendor_` counterparts plus `marked_contaminant`; both read `decoy`. The catalog snapshot sits under `metadata["catalog"]["proteobench"]`

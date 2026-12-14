@@ -51,8 +51,7 @@ Unknown TOML sections, such as ProteoBench's `[reference_database]` and `[valida
 
 ## Supported quantitative modules
 
-HY omits ECOLI from the SDRF and the `[species]` table; HYE includes it. The quantitative scorer supports the
-eight HYE/HY modules used by the legacy APB integration and the plasma module:
+HY contains human and yeast. HYE also includes E. coli. The two active low-input modules use different sets of raw files, so select the module for the acquisition instrument.
 
 | Name | Acquisition and instrument | Level |
 | --- | --- | --- |
@@ -63,7 +62,9 @@ eight HYE/HY modules used by the legacy APB integration and the plasma module:
 | `dia_astral` | DIA Astral | peptidoform_ion |
 | `dia_diapasef` | DIA diaPASEF | peptidoform_ion |
 | `dia_plasma` | DIA timsTOF, human plasma background (PYE) | peptidoform_ion |
-| `dia_singlecell` | DIA low-input/single-cell | peptidoform_ion |
+| `dia_singlecell` | Archived DIA low-input, HY | peptidoform_ion |
+| `dia_astral_lowinput` | DIA Astral low-input, HYE | peptidoform_ion |
+| `dia_timstof_lowinput` | DIA timsTOF Ultra 2 low-input, HYE | peptidoform_ion |
 | `dia_zenotof` | DIA ZenoTOF | peptidoform_ion |
 
 ### Load from Python
@@ -76,7 +77,7 @@ from apb_proteobench.api import load_packaged_module
 module = load_packaged_module("dia_singlecell")
 ```
 
-`load_packaged_module()` accepts only these nine modules, which are validated for the current quantitative scorer; any other name raises and lists them.
+`load_packaged_module()` accepts the eleven quantitative modules listed above. Both active low-input modules have six runs per condition, twelve observation cutoffs and a default cutoff of six. The archived `dia_singlecell` design retains its original six runs.
 
 ## Packaged for planned support
 
@@ -90,7 +91,7 @@ upstream catalogue:
 
 `load_packaged_module()` refuses both. `load_packaged_entrapment_module("entrapment_dia_astral")` loads the entrapment module for `EntrapmentAnalyzer`; see the [Python API](api.md#score-entrapment).
 
-The nine supported modules are derived from ProteoBench's module TOMLs, with their sample design moved into packaged SDRFs. `entrapment_dia_astral` gains an SDRF, drops the upstream `mapping_file` and names its level `peptidoform_ion`; `denovo_dda_hcd` is an unchanged copy. All files are pinned by checksum. Their source revision, original paths, and support status are recorded in [`MODULES_NOTICE.md`](https://github.com/anndata-omics-bridge/apb-proteobench/blob/main/src/apb_proteobench/data/MODULES_NOTICE.md).
+The eleven supported quantitative modules are derived from ProteoBench's module TOMLs, with their sample design moved into packaged SDRFs. `entrapment_dia_astral` gains an SDRF, drops the upstream `mapping_file` and names its level `peptidoform_ion`; `denovo_dda_hcd` is an unchanged copy. All files are pinned by checksum. Their source revision, original paths, and support status are recorded in [`MODULES_NOTICE.md`](https://github.com/anndata-omics-bridge/apb-proteobench/blob/main/src/apb_proteobench/data/MODULES_NOTICE.md).
 
 ## Persisted form
 

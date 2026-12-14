@@ -21,9 +21,11 @@ SUPPORTED_MODULE_NAMES = (
     "dda_qexactive",
     "dia_aif",
     "dia_astral",
+    "dia_astral_lowinput",
     "dia_diapasef",
     "dia_plasma",
     "dia_singlecell",
+    "dia_timstof_lowinput",
     "dia_zenotof",
 )
 """Stable names of modules supported by the quantitative scorer."""

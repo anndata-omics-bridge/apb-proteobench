@@ -23,9 +23,11 @@ EXPECTED_SUPPORTED_MODULE_HASHES = {
     "dda_qexactive": "e7691630bf512306eecb88acc97e4408947e2274bec8ef3fd09bf8fbcb34b9b6",
     "dia_aif": "2a53c0e01b463187ba638b8466bcb683ca79e5490704d5a4df61fdd07ded65f6",
     "dia_astral": "6414f874ecae9295623737c69573e2028cf5e0da63440a1356a9d0f1bba290bb",
+    "dia_astral_lowinput": "15ec1e2a6ece281624fcd28058ca9a70eeb4222d5ce0771db1e352cc5269612a",
     "dia_diapasef": "b80ee20aca19feead439e8af251717de2754f8875504728ceea44aac785bf8e8",
     "dia_plasma": "6fb4993be804e49bfe74b2aee56cc4e11bdda14235fe259393d6f675a7577c55",
     "dia_singlecell": "b70039c579fab5d0c054017d0294e7ac1da0a3cddf2c85c6de5dda66d759e639",
+    "dia_timstof_lowinput": "2a82031a142e52b1fc5b9dc7ba290eb8c89af7c21c8517f2de2b75b99c6a90a1",
     "dia_zenotof": "71ace09125a534fe1d1ef6e09f4a15bffce96de9d50ebf9c9af15dcb56388f13",
 }
 
@@ -35,9 +37,11 @@ EXPECTED_SDRF_HASHES = {
     "dda_qexactive": "ac1addb6e6ea42e58f89eb63d4d5e321830c8ca7e15c7a8228e17dbb70849cb5",
     "dia_aif": "fdf5165d3e3ec79442a915193c24931920b9809262a12c466cdb198250783a76",
     "dia_astral": "9979dd3ebbdc04f6820a5b6866a139fb9aa61da95c402820f0f63dd8606ccb0e",
+    "dia_astral_lowinput": "fc33a9c48700c49a4171ddbd2cdacf806683f65b5a4c437fd232aafade13da02",
     "dia_diapasef": "b5b9f831b143539cc42dbd13f6c78a6096e069f3cfdf6071d6a99f24c3321171",
     "dia_plasma": "43c9142f635086db339357fa395a46c031cd57a350df0e7a681a9d31f48cf027",
     "dia_singlecell": "36ae5f085ef283eef9798760432bcfdcc12b52a5c3b3bafd0a475ff3d19431e3",
+    "dia_timstof_lowinput": "c6aba461654e9e1daf32f9785e35359884b9ec6ca35c976a5bd1ac27ba35c532",
     "dia_zenotof": "08a2a0a964a998b7347a3ec38dd80789437ac24d612ded4f39d15722839ac7e9",
 }
 
@@ -92,6 +96,8 @@ def test_packaged_ratios_preserve_plot_colors() -> None:
     ("name", "expected"),
     [
         ("dda_qexactive", {"YEAST": 2.0, "ECOLI": 0.25, "HUMAN": 1.0}),
+        ("dia_astral_lowinput", {"YEAST": 2.0, "ECOLI": 0.25, "HUMAN": 1.0}),
+        ("dia_timstof_lowinput", {"YEAST": 2.0, "ECOLI": 0.25, "HUMAN": 1.0}),
         ("dia_singlecell", {"YEAST": 0.2, "HUMAN": 1.2}),
         ("dia_plasma", {"YEAST": 1 / 3, "ECOLI": 2.0, "HUMAN": 1.0}),
     ],
@@ -106,6 +112,22 @@ def test_packaged_ratios_are_quotients_of_sdrf_species_quantities(
         species: ratio.a_vs_b for species, ratio in settings.species_expected_ratio.items()
     } == expected
     assert list(settings.species_mapper) == [f"_{species}" for species in expected]
+
+
+@pytest.mark.parametrize(
+    ("name", "specific_assay"),
+    [("dia_astral_lowinput", "HYEA_QC_B20"), ("dia_timstof_lowinput", "HYEA_QC_B19")],
+)
+def test_low_input_uses_the_instrument_design_and_six_of_twelve_cutoff(
+    name: str, specific_assay: str
+) -> None:
+    settings = load_packaged_module(name).settings
+    assert settings.general.default_cutoff_min_feature == 6
+    assert settings.general.max_nr_observed == 12
+    assert settings.general.level == "peptidoform_ion"
+    assays = {sample.sample_name: sample.condition for sample in settings.samples}
+    assert assays[specific_assay] == "A"
+    assert list(assays.values()).count("A") == list(assays.values()).count("B") == 6
 
 
 def test_peptidoform_module_names_the_qexactive_raw_files() -> None:

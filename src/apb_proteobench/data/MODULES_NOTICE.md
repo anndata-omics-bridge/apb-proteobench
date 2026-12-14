@@ -1,12 +1,8 @@
 # ProteoBench module settings
 
-The TOML files in `modules/` are copied from the ProteoBench project at revision
-`b69dbaa89be332d644e37e3ff225994aab5947df` and are distributed under the Apache License 2.0.
+The original eleven documents derive from ProteoBench revision `b69dbaa89be332d644e37e3ff225994aab5947df`. The two active low-input modules derive from [revision ef4bb8e0](https://github.com/Proteobench/ProteoBench/tree/ef4bb8e0810c52ad1ea9a1557a43327123627642/proteobench/io/parsing/io_parse_settings/Quant/lfq/DIA/ion). All are distributed under the Apache License 2.0.
 
-The package contains all 11 module documents present at that revision. Legacy APB downloaded the
-eight HYE/HY documents; together with the plasma document they are marked as supported. The two
-other documents are retained here as authoritative inputs for planned support; their schemas are
-not yet implemented by the quantitative scorer.
+For each active low-input module, the SDRF uses the instrument-specific condition and run maps from `parse_settings_diann.toml` and the raw filenames from RUB. The HYE percentages follow APB’s standard HYE convention to encode the upstream ratios. The module classes set the default observation cutoff to six and the maximum to twelve.
 
 | Packaged name | ProteoBench source path below `proteobench/io/parsing/io_parse_settings/` | Status |
 | --- | --- | --- |
@@ -16,6 +12,8 @@ not yet implemented by the quantitative scorer.
 | `dia_aif` | `Quant/lfq/DIA/ion/AIF/module_settings.toml` | Supported |
 | `dia_astral` | `Quant/lfq/DIA/ion/Astral/module_settings.toml` | Supported |
 | `dia_diapasef` | `Quant/lfq/DIA/ion/diaPASEF/module_settings.toml` | Supported |
+| `dia_astral_lowinput` | `Quant/lfq/DIA/ion/Astral_lowinput/module_settings.toml` | Supported |
+| `dia_timstof_lowinput` | `Quant/lfq/DIA/ion/timsTOF_lowinput/module_settings.toml` | Supported |
 | `dia_singlecell` | `Quant/lfq/DIA/ion/lowinput/module_settings.toml` | Supported |
 | `dia_zenotof` | `Quant/lfq/DIA/ion/ZenoTOF/module_settings.toml` | Supported |
 | `dia_plasma` | `Quant/lfq/DIA/ion/plasma/module_settings.toml` | Supported |

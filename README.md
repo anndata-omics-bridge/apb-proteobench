@@ -45,8 +45,7 @@ To feed the existing pMultiQC ProteoBench module and retain the matching ProteoB
 
 For optional operation-level timing files, pass `--timings-dir DIR` to `run`. It writes separate JSON files for APB2 conversion, FASTA verification, and ProteoBench benchmarking without changing the scored result or Studio's process-level runtime measurement.
 
-The package owns all 11 ProteoBench module TOMLs: the nine quantitative HYE/HY and plasma modules
-and the newer de novo and entrapment documents. Entrapment is scored by `run entrapment`; de novo
+The package includes eleven quantitative modules, including Astral and timsTOF low-input, plus de novo and entrapment. Entrapment is scored by `run entrapment`; de novo
 is packaged for planned support. Neither is accepted by the quantitative scorer. Every quantitative module's scores
 include ProteoBench's plasma metrics under generic names; see [results](https://anndata-omics-bridge.github.io/apb-proteobench/results/). Stable names,
 support status, and the Python loading API are documented under
