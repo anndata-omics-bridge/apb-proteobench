@@ -5,7 +5,7 @@
 | Command | Input | Outputs |
 | --- | --- | --- |
 | `apb-proteobench run quant` | vendor table, parameters, FASTA, and packaged module or module TOML | scored APB2 result and optional pMultiQC/ProteoBot pair |
-| `apb-proteobench run entrapment` | vendor table, parameters, and the entrapment FASTA or its protein database | APB2 result scored for every precursor q-value |
+| `apb-proteobench run entrapment` | vendor table, parameters (except Custom), and the entrapment FASTA or its protein database | APB2 result scored for every precursor q-value |
 | `apb-proteobench benchmark` | existing APB2 result and packaged module or module TOML | scored APB2 result and optional pMultiQC/ProteoBot pair |
 
 In-memory annotation and scoring remain available through `ProteoBenchAnalyzer` and `EntrapmentAnalyzer`, but are not separate CLI commands. APB2 owns conversion and persistence. Use `apb2 convert` and `apb-fasta verify-peptides` before `benchmark` when a staged shell workflow is needed.
@@ -14,9 +14,9 @@ Use `apb-proteobench --help` or a command's `--help` for the installed version's
 
 ## Outputs
 
-Both commands write the scored APB2 result. Its ProteoBench record is JSON-compatible metadata: provenance on the root `uns["apb"]["proteobench"]`, scores in the configured level's `proteobench` record; see [Result layout](results.md).
+All three commands write a scored APB2 result. Its ProteoBench record is JSON-compatible metadata: provenance on the root `uns["apb"]["proteobench"]`, scores in the configured level's `proteobench` record; see [Result layout](results.md).
 
-Both commands also accept `--result-performance PATH`. This option writes two `peptidoform_ion` compatibility artifacts in the same directory: the `result_performance.csv` intermediate consumed by the existing pMultiQC ProteoBench module and the `<intermediate_hash>.json` datapoint stored by ProteoBot in `Proteobench/Results_quant_ion_DDA`.
+`run quant` and `benchmark` also accept `--result-performance PATH`. This option writes two `peptidoform_ion` compatibility artifacts in the same directory: the `result_performance.csv` intermediate consumed by the existing pMultiQC ProteoBench module and the `<intermediate_hash>.json` datapoint stored by ProteoBot in `Proteobench/Results_quant_ion_DDA`.
 
 `--scores PATH` writes that datapoint alone, at any level: the search-parameter fields ProteoBench records plus the scores, including `results` per cutoff, in the layout of the upstream datapoints, so APB scores and ProteoBench's can be compared field by field. It requires exactly one scored layer.
 
@@ -48,15 +48,22 @@ The main options are `--level LEVEL`, `--software`, `--strict`, `--backend`, `--
 ## `apb-proteobench run entrapment`
 
 ```text
-apb-proteobench run entrapment DATA FASTA --params PATH --output RESULT [OPTIONS]
+apb-proteobench run entrapment DATA FASTA (--params PATH | --software pb_custom_entrapment) --output RESULT [OPTIONS]
 ```
 
-`run entrapment` converts vendor inputs at the module's level, verifies peptides against FASTA, labels each precursor target or entrapment from the same FASTA, and scores ProteoBench's entrapment metrics: lower-bound, combined and paired FDP, their categories, and the FDP curve. apb-catalog's `proteobench` set names the precursor q-values the result offers by key and location, each scored as `<location>.<key>`: `layers.q_value` per run, `var.q_value` across the experiment, `var.library_q_value`. A q-value stored per run is scored from its best value across runs; one stored once per precursor, as DIA-NN's library and experiment-wide q-values and Spectronaut 21's library q-value are, from that value:
+`run entrapment` converts vendor inputs at the module's level, verifies peptides against FASTA, labels each precursor target or entrapment from the same FASTA, and scores ProteoBench's entrapment metrics: lower-bound, combined and paired FDP, their categories, and the FDP curve. apb-catalog's `proteobench` set names the precursor q-values the result offers by key and location, each scored as `<location>.<key>`: `layers.q_value` per observation, `var.q_value` across the experiment, `var.library_q_value`. A q-value stored per run is scored from its best value across runs; one stored once per precursor, as DIA-NN's library and experiment-wide q-values and Spectronaut 21's library q-value are, from that value:
 
 ```bash
 apb-proteobench run entrapment report.parquet ProteoBenchFASTA_Entrapment_Human_with_contaminants_entrapment_pep.fasta \
     --params report.log.txt \
     --output results/entrapment.h5ad
+```
+
+For ProteoBench Custom, supply a tab-delimited table containing `Peptide` (stripped), `Sequence` (ProForma), `Charge` and `Q-Value`. The single `layers.q_value` observation holds global precursor q-values. The score file identifies the upload as `Custom`.
+
+```bash
+apb-proteobench run entrapment custom_format_entrapment.csv entrapment.parquet \
+    --software pb_custom_entrapment --output results/custom.h5ad --scores results/scores.json
 ```
 
 The FASTA argument may instead be the Parquet file `protein-fasta database entrapment.parquet ProteoBenchFASTA_Entrapment_….fasta` writes once; it loads about 70 times faster than parsing the 2.84 M-entry FASTA. Labels and pairs come from that FASTA rather than ProteoBench's pair file, and reproduce the pair file exactly; see [differences from ProteoBench](compatibility.md).

@@ -143,7 +143,7 @@ class EntrapmentCliOptions:
     ] = None
     software: Annotated[
         str | None,
-        Parameter(help="Parameter-file software; restrict result recognition to plausible vendors"),
+        Parameter(help="Vendor name or pb_custom_entrapment for a Custom upload without --params"),
     ] = None
     backend: Annotated[
         Literal["auto", "ahocorapy", "ahocorasick_rs"],
@@ -201,7 +201,7 @@ def _convert_and_verify(
     started = perf_counter()
     compiler = ParseRuleCompiler.detect(
         data,
-        params,
+        params or None,
         requested_levels=None if level is None else (level,),
         checks="strict" if strict else "standard",
         software=software,
@@ -398,8 +398,8 @@ def run_entrapment(
     protein database written by protein-fasta database.
     --timings-dir records internal operation timings outside the scored result.
     """
-    if not options.params:
-        logger.error("pass --params PATH for the vendor search-parameter file")
+    if not options.params and options.software != "pb_custom_entrapment":
+        logger.error("pass --params PATH or --software pb_custom_entrapment")
         return 1
     if options.output is None:
         logger.error("pass --output PATH for the final APB2 result")
@@ -430,7 +430,11 @@ def run_entrapment(
         write_parsed_levels(result.parsed, options.output)
         seconds["write"] = perf_counter() - started
         if options.scores is not None:
-            parameters = conversion.compiler.parameters.model_dump(mode="json")
+            parameters = (
+                conversion.compiler.parameters.model_dump(mode="json")
+                if conversion.compiler.parameter_file is not None
+                else {"software_name": "Custom"}
+            )
             write_scores(
                 {
                     name: _datapoint(parameters, json.loads(scores.model_dump_json()))

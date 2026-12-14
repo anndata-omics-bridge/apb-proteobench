@@ -207,3 +207,47 @@ def test_cli_run_entrapment_writes_a_scored_result(tmp_path: Path) -> None:
     assert library["paired_FDP"] == 5 / 6
     benchmark = json.loads((timings / "apb-proteobench.benchmark.timings.json").read_text())
     assert [phase["name"] for phase in benchmark["phases"]] == ["load_module", "analyze", "write"]
+
+
+def test_custom_entrapment_scores_one_submission_without_search_parameters(tmp_path: Path) -> None:
+    _, _, fasta = _write_inputs(tmp_path)
+    data = tmp_path / "custom.csv"
+    data.write_text(
+        "Peptide\tSequence\tCharge\tQ-Value\n"
+        "AAAK\tAAAK\t2\t0\n"
+        "CCCK\tCCCK\t2\t0.002\n"
+        "DDDK\tDDDK\t2\t0.003\n"
+        "EEEK\tEEEK\t2\t0.003\n"
+        "GGMC\tGGMC[Carbamidomethyl]\t2\t0.004\n"
+        "HHHC\tHHHC[Carbamidomethyl]\t2\t0.005\n",
+        encoding="utf-8",
+    )
+    target = tmp_path / "custom.h5ad"
+    scores = tmp_path / "scores.json"
+    status = app(
+        [
+            "run",
+            "entrapment",
+            str(data),
+            str(fasta),
+            "--software",
+            "pb_custom_entrapment",
+            "--output",
+            str(target),
+            "--scores",
+            str(scores),
+        ],
+        exit_on_error=False,
+        result_action="return_value",
+    )
+    assert status == 0
+    datapoints = json.loads(scores.read_text())
+    assert set(datapoints) == {"layers.q_value"}
+    point = datapoints["layers.q_value"]
+    assert point["software_name"] == "Custom"
+    assert point["nr_id_features"] == 6
+    assert point["paired_FDP"] == 3 / 6
+    ion = read_parsed_levels(target).levels["peptidoform_ion"]
+    assert ion.primary_layer_name == "Q_Value"
+    assert "abundance" not in ion.layers["Q_Value"].semantic_roles
+    assert ion.layers["Q_Value"].wide().to_series().min() == 0.0
