@@ -27,7 +27,9 @@ def pairs() -> pl.DataFrame:
 
 
 def _precursors(*rows: tuple[str, str, float]) -> pl.DataFrame:
-    return pl.DataFrame(rows, schema=["peptide", "sequence", "q_value"], orient="row")
+    return pl.DataFrame(rows, schema=["peptide", "sequence", "q_value"], orient="row").with_columns(
+        charge=pl.lit(2)
+    )
 
 
 # Pair 0: entrapment worse than its target; pair 1: tied; pair 2: entrapment better.
@@ -123,3 +125,16 @@ def test_scoring_needs_labelled_precursors_with_q_values(pairs: pl.DataFrame) ->
     missing_q = SIX.with_columns(pl.lit(None, dtype=pl.Float64).alias("q_value"))
     with pytest.raises(EntrapmentError, match="needs a q-value"):
         score_entrapment(label_precursors(missing_q, pairs))
+
+
+def test_paired_fdp_requires_the_same_charge_and_best_rank(pairs: pl.DataFrame) -> None:
+    precursors = _precursors(
+        ("AAAK", "AAAK", 0.001),
+        ("AAAK", "AAAK", 0.004),
+        ("CCCK", "CCCK", 0.002),
+        ("CCCK", "CCCK", 0.003),
+    ).with_columns(charge=pl.Series([2, 2, 2, 3]))
+    scores = score_entrapment(label_precursors(precursors, pairs))
+    # Charge 2 loses to the best matching target. Charge 3 is unpaired.
+    assert scores.paired_FDP == (2 + 1) / 4
+    assert scores.fdp_curve[0.0032].paired_FDP == (2 + 1) / 3

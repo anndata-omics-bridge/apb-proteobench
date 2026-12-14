@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Paired FDP now compares best ranks within each modified peptide pair and precursor charge. Equal q-values still share a rank.
+
 - Added `dia_astral_lowinput` and `dia_timstof_lowinput` for twelve-run HYE scoring. The archived HY module remains available as `dia_singlecell`.
 
 - `run entrapment --software pb_custom_entrapment` scores Custom tables without search parameters. Requires the corresponding APB2 rule and apb-catalog q-value mapping.

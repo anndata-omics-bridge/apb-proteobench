@@ -110,6 +110,7 @@ def test_every_catalogued_q_value_is_scored_by_key_and_location(tmp_path: Path) 
         "var.library_q_value": 5 / 6,
         "var.q_value": 7 / 6,
     }
+    assert result.precursors.get_column("charge").to_list() == [2] * 6
     run = result.scores["layers.q_value"]
     assert (run.nr_id_features, run.lower_bound_FDP, run.combined_FDP) == (6, 0.5, 1.0)
     assert run.reported_fdr_parsed_from_input == pytest.approx(0.005)

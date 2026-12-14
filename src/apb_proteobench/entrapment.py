@@ -46,7 +46,7 @@ class EntrapmentAnalysisResult:
     parsed: ParsedLevels
     configuration: EntrapmentModuleSettings
     precursors: pl.DataFrame
-    """Labelled precursors: variable keys, ``peptide``, ``sequence``, best value of each q-value,
+    """Labelled precursors: variable keys, ``peptide``, ``sequence``, charge, best value of each q-value,
     ``label`` and ``pair``."""
     scores: dict[str, EntrapmentScores]
     """Scores per q-value, named ``<location>.<key>``, such as ``layers.q_value`` (per run) or
@@ -120,6 +120,7 @@ def _precursors(
     rendered = render_proteobench_features(level.var.frame.get_column(_PEPTIDOFORM).to_pandas())
     frame = level.var.frame.select(
         *keys,
+        pl.col("ProForma_ion").str.split("/").list.last().cast(pl.Int32).alias("charge"),
         pl.col(_PEPTIDE).alias("peptide"),
         pl.Series("sequence", rendered.to_list(), dtype=pl.String),
     )

@@ -22,10 +22,10 @@ from pydantic import BaseModel, ConfigDict
 
 type Category = Literal["valid", "invalid", "inconclusive"]
 
-ENTRAPMENT_SOURCE_REVISION = "1147290715c32c454f31d2b20d7d13840a08c4e1"
+ENTRAPMENT_SOURCE_REVISION = "7814ac40b1fffc4164065aa4fed2032dcd29b065"
 """The ProteoBench commit whose entrapment mapping and scores this module ports."""
 TIE_RULE = "equal q-values share a rank"
-PRECURSOR_COLUMNS = ("peptide", "sequence", "q_value")
+PRECURSOR_COLUMNS = ("peptide", "sequence", "charge", "q_value")
 _ALLOWED_MODIFICATIONS = frozenset({"carbamidomethyl", "oxidation"})
 _MODIFICATION = re.compile(r"\[([^\[\]]*)\]")
 _RESIDUE = re.compile(r"([A-Z])(?:\[([^\[\]]*)\])?")
@@ -115,7 +115,7 @@ def label_precursors(
 
     Args:
         precursors: One row per precursor: ``peptide`` (stripped), ``sequence`` (modified,
-            with ProteoBench modification names such as ``M[Oxidation]``) and ``q_value``.
+            with ProteoBench modification names such as ``M[Oxidation]``), ``charge`` and ``q_value``.
         pairs: The pair table from :func:`fasta_pairs`.
         max_missing_fraction: Largest tolerated fraction of peptides absent from ``pairs``.
 
@@ -234,9 +234,10 @@ def _paired_fdp(entrapments: pl.DataFrame, targets: pl.DataFrame) -> int:
     Every identified entrapment counts once, again when its paired target is not
     identified, and twice more when it ranks strictly better than that target.
     """
-    best_entrapment = entrapments.group_by("pair").agg(pl.col("score").max().alias("entrapment"))
-    best_target = targets.group_by("pair").agg(pl.col("score").max().alias("target"))
-    pairs = best_entrapment.join(best_target, on="pair", how="left")
+    keys = ["pair", "charge"]
+    best_entrapment = entrapments.group_by(keys).agg(pl.col("score").min().alias("entrapment"))
+    best_target = targets.group_by(keys).agg(pl.col("score").min().alias("target"))
+    pairs = best_entrapment.join(best_target, on=keys, how="left")
     without_target = pairs.get_column("target").null_count()
     better = pairs.filter(pl.col("entrapment") < pl.col("target")).height
     return entrapments.height + without_target + 2 * better
