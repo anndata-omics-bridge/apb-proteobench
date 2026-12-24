@@ -106,7 +106,7 @@ from apb_proteobench.api import EntrapmentAnalyzer, load_packaged_entrapment_mod
 fasta = FastaAnnotator.read((Path("entrapment.fasta"),))
 module = load_packaged_entrapment_module("entrapment_dia_astral")
 result = EntrapmentAnalyzer(module, fasta).analyze(fasta.verify_peptides(parsed).parsed)
-print(result.scores["q_value"].paired_FDP)
+print(result.scores["layers.q_value"].paired_FDP)
 ```
 
-`analyze()` labels every precursor, scores each q-value the result offers, named `<location>.<key>`, per run from layers and per precursor from var, and returns a new APB2 result with the labels in `varm`. It does not perform physical I/O.
+`analyze()` leaves out precursors the vendor marks as decoys, labels the rest, scores each q-value the result offers, named `<location>.<key>`, per run from layers and per precursor from var, and returns a new APB2 result with the labels in `varm`. It does not perform physical I/O.

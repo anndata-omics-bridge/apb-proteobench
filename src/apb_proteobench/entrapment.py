@@ -46,8 +46,8 @@ class EntrapmentAnalysisResult:
     parsed: ParsedLevels
     configuration: EntrapmentModuleSettings
     precursors: pl.DataFrame
-    """Labelled precursors: variable keys, ``peptide``, ``sequence``, charge, best value of each q-value,
-    ``label`` and ``pair``."""
+    """Labelled precursors without decoys: variable keys, ``charge``, ``peptide``, ``sequence``,
+    best value of each q-value, ``label`` and ``pair``."""
     scores: dict[str, EntrapmentScores]
     """Scores per q-value, named ``<location>.<key>``, such as ``layers.q_value`` (per run) or
     ``var.q_value`` (across the experiment)."""
@@ -103,6 +103,7 @@ def _precursors(
 
     A q-value stored per run, as a layer, takes its best value across runs; one stored once per
     precursor, in ``var``, is that value. One key, such as ``q_value``, may be offered in both.
+    Precursors the vendor marks as decoys are left out, as ProteoBench does.
     """
     if level_name not in catalog.levels:
         raise EntrapmentError(f"the result has no {level_name} level")
@@ -136,6 +137,9 @@ def _precursors(
             raise EntrapmentError(f"the catalogue offers {name!r} but resolves no layer")
         best = np.fmin.reduce(np.asarray(matrix, dtype=np.float64), axis=0)
         frame = frame.with_columns(pl.Series(name, best, dtype=pl.Float64, nan_to_null=True))
+    decoy = found.var.get("decoy")
+    if decoy is not None:
+        frame = frame.filter(~decoy.cast(pl.Boolean).fill_null(False))
     return frame, names
 
 

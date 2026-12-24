@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `run entrapment` leaves out precursors the vendor marks as decoys, as ProteoBench does. A FragPipe result that also reports its decoys was refused, because decoy peptides are not in the entrapment FASTA.
+
 - Sort species before averaging so repeat submissions produce identical floating-point metrics.
 
 - Paired FDP now compares best ranks within each modified peptide pair and precursor charge. Equal q-values still share a rank.

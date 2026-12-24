@@ -40,6 +40,11 @@ ProteoBench labels each precursor and finds its partner in a separate pair file.
 - Guard: scoring stops when two adjacent FASTA entries are not a target followed by a same-length entrapment
 - Difference: the pair file lists only the modified forms ProteoBench generated; APB pairs any Oxidation and Carbamidomethyl combination, which the pair-file version refused. None of the 12 entrapment submissions has such a form: all scored under that version.
 
+The paired FDP compares an entrapment precursor with its target at the same charge, as ProteoBench does. A target found only at another charge counts as not found.
+
+- Decoys: left out before scoring, as in ProteoBench
+- Difference: precursors with equal q-values share a rank in APB, so neither wins; ProteoBench ranks them by row order. At 163 thresholds from 14 submissions, this alone changed the paired FDP at 45
+
 ## Smaller differences
 
 - Two-species (HY) modules write no `nr_quantified_ECOLI`; ProteoBench's plasma code always writes it, as 0

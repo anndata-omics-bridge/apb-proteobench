@@ -144,6 +144,34 @@ def test_every_catalogued_q_value_is_scored_by_key_and_location(tmp_path: Path) 
     assert CATALOGUE in catalog
 
 
+def test_decoys_are_left_out_before_scoring(tmp_path: Path) -> None:
+    data, parameters, fasta = _write_inputs(tmp_path)
+    header, *rows = data.read_text(encoding="utf-8").splitlines()
+    decoy = rows[0].replace("AAAK", "KAAA")  # a peptide the entrapment FASTA does not hold
+    data.write_text(
+        "\n".join((f"{header}\tDecoy", *(f"{row}\t0" for row in rows), f"{decoy}\t1")) + "\n",
+        encoding="utf-8",
+    )
+    parsed = (
+        ParseRuleCompiler.detect(data, parameters, requested_levels=("peptidoform_ion",))
+        .compile()
+        .parse()
+    )
+    assert parsed.levels["peptidoform_ion"].var.frame.get_column("apb_Decoy").sum() == 1
+    analyzer = EntrapmentAnalyzer(
+        load_packaged_entrapment_module("entrapment_dia_astral"), _fasta(fasta)
+    )
+
+    result = analyzer.analyze(parsed)
+
+    assert "KAAA" not in result.precursors.get_column("peptide")
+    run = result.scores["layers.q_value"]
+    assert (run.nr_id_features, run.paired_FDP) == (6, 3 / 6)
+    labels = result.parsed.levels["peptidoform_ion"].varm[DIAGNOSTICS_SLOT]
+    assert isinstance(labels, pl.DataFrame)
+    assert labels.get_column("label").null_count() == 1, "the decoy stays in the result, unlabelled"
+
+
 def test_a_result_scored_once_refuses_a_second_scoring(tmp_path: Path) -> None:
     data, parameters, fasta = _write_inputs(tmp_path)
     parsed = (
