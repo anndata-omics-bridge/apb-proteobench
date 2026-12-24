@@ -46,6 +46,25 @@ ROWS = (
 # ProteoBench's entrapment FASTA: each target directly before its entrapment.
 PEPTIDES = ("AAAK", "CCCK", "DDDK", "EEEK", "GGMC", "HHHC")
 
+FRAGPIPE_25 = """\
+# FragPipe version 25.0
+# FragDIA version 0.13.0
+msfragger.precursor_mass_lower=-10
+msfragger.precursor_mass_upper=10
+msfragger.precursor_mass_units=1
+msfragger.fragment_mass_tolerance=20
+msfragger.fragment_mass_units=1
+msfragger.allowed_missed_cleavage_1=1
+msfragger.search_enzyme_name_1=nocleavage
+msfragger.search_enzyme_name_2=null
+msfragger.num_enzyme_termini=2
+msfragger.table.fix-mods=57.02146,C (cysteine),true,-1
+msfragger.table.var-mods=15.9949,M,true,1
+msfragger.max_variable_mods_per_peptide=3
+msfragger.digest_min_length=7
+msfragger.digest_max_length=35
+"""
+
 
 def _write_inputs(folder: Path) -> tuple[Path, Path, Path]:
     lines = ["\t".join(COLUMNS)]
@@ -170,6 +189,48 @@ def test_decoys_are_left_out_before_scoring(tmp_path: Path) -> None:
     labels = result.parsed.levels["peptidoform_ion"].varm[DIAGNOSTICS_SLOT]
     assert isinstance(labels, pl.DataFrame)
     assert labels.get_column("label").null_count() == 1, "the decoy stays in the result, unlabelled"
+
+
+def test_fragdia_is_ranked_by_its_global_precursor_q_value(tmp_path: Path) -> None:
+    _, _, fasta = _write_inputs(tmp_path)
+    q_values = {"AAAK": 0.001, "CCCK": 0.002, "DDDK": 0.004, "EEEK": 0.003}
+    peptides = list(q_values)
+    # FragDIA's columns; the empty ones carry nothing entrapment scoring reads.
+    empty = (
+        *("Prev AA", "Next AA", "Start", "End", "Peptide Length", "M/Z", "Assigned Modifications"),
+        *("Mapped Proteins", "Protein ID", "Entry Name", "Gene", "Protein Description"),
+        "Mapped Genes",
+    )
+    measured = ("Apex Retention Time", "Retention Time Start", "Retention Time End")
+    data = tmp_path / "combined_precursor.tsv"
+    pl.DataFrame(
+        {
+            "Peptide Sequence": peptides,
+            "Modified Sequence": peptides,
+            "Charge": [2] * 4,
+            "Protein": [f"sp|{peptide}|{peptide}" for peptide in peptides],
+            **{name: [None] * 4 for name in empty},
+            "Global Precursor Q Value": list(q_values.values()),
+            "Library Precursor Q Value": [0.5] * 4,
+            **{f"R1 {name}": [1.0] * 4 for name in measured},
+            "R1 Intensity": [1000.0] * 4,
+        }
+    ).write_csv(data, separator="\t")
+    parameters = tmp_path / "fragpipe.workflow"
+    parameters.write_text(FRAGPIPE_25, encoding="utf-8")
+    parsed = (
+        ParseRuleCompiler.detect(data, parameters, requested_levels=("peptidoform_ion",))
+        .compile()
+        .parse()
+    )
+
+    result = EntrapmentAnalyzer(
+        load_packaged_entrapment_module("entrapment_dia_astral"), _fasta(fasta)
+    ).analyze(parsed)
+
+    assert list(result.scores) == ["var.q_value"]
+    # CCCK loses to its target AAAK; EEEK beats DDDK.
+    assert result.scores["var.q_value"].paired_FDP == (2 + 2) / 4
 
 
 def test_a_result_scored_once_refuses_a_second_scoring(tmp_path: Path) -> None:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `run entrapment` scores FragPipe 25 (FragDIA) by its global precursor q-value. Requires the matching `q_value` entry in apb-catalog's `proteobench` set.
+
 - `run entrapment` leaves out precursors the vendor marks as decoys, as ProteoBench does. A FragPipe result that also reports its decoys was refused, because decoy peptides are not in the entrapment FASTA.
 
 - Sort species before averaging so repeat submissions produce identical floating-point metrics.
