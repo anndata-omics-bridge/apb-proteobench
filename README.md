@@ -60,3 +60,7 @@ make check
 ```
 
 All Python commands run from the synchronized project `.venv`.
+
+### Optional protein inference
+
+Add `--infer-proteins` to `apb-proteobench run quant` to infer groups once per submission from the peptide verification already in memory. Scoring still uses `--proteins matched` (default) or `--proteins vendor`. Entrapment is unchanged. With `--timings-dir`, the additional timing file is `apb-fasta.infer-proteins.timings.json`.

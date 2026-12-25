@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.2.1
+
+- Add `--infer-proteins` to `run quant` for Prozor protein assignments and a separate inference timing. Species, contaminants and scores still follow `--proteins`.
 
 - `run entrapment` scores FragPipe 25 (FragDIA) by its global precursor q-value. Requires the matching `q_value` entry in apb-catalog's `proteobench` set.
 

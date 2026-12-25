@@ -229,3 +229,54 @@ def test_cli_run_starts_at_vendor_files_and_writes_final_result(
     restored = read_parsed_levels(target)
     assert "fasta_validation" in restored.levels["peptidoform_ion"].varm
     assert "proteobench:Precursor_Normalised" in restored.levels["peptidoform_ion"].varm
+
+
+def test_quant_inference_preserves_scores_and_intermediate(tmp_path: Path) -> None:
+    data, parameters, fasta, module = _write_benchmark_diann_input(tmp_path)
+    for proteins in ("matched", "vendor"):
+        for suffix in (".h5ad", ".h5mu"):
+            outputs: list[tuple[object, bytes]] = []
+            for enabled in (False, True):
+                directory = tmp_path / f"{proteins}-{suffix}-{enabled}"
+                target = directory / f"scored{suffix}"
+                scores = directory / "scores.json"
+                intermediate = directory / "export" / "result_performance.csv"
+                timing = directory / "timings"
+                status = app(
+                    [
+                        "run",
+                        "quant",
+                        str(data),
+                        str(fasta),
+                        "--params",
+                        str(parameters),
+                        "--module",
+                        str(module),
+                        "--software",
+                        "diann",
+                        "--level",
+                        "peptidoform_ion",
+                        "--proteins",
+                        proteins,
+                        "--output",
+                        str(target),
+                        "--scores",
+                        str(scores),
+                        "--result-performance",
+                        str(intermediate),
+                        "--timings-dir",
+                        str(timing),
+                        *(["--infer-proteins"] if enabled else []),
+                    ],
+                    exit_on_error=False,
+                    result_action="return_value",
+                )
+                assert status == 0
+                parsed = read_parsed_levels(target)
+                assert ("fasta_inference" in parsed.levels["peptidoform_ion"].varm) == enabled
+                assert ("fasta_inferred_protein_membership" in parsed.feature_relations) == (
+                    enabled and suffix == ".h5mu"
+                )
+                assert (timing / "apb-fasta.infer-proteins.timings.json").exists() == enabled
+                outputs.append((json.loads(scores.read_text()), intermediate.read_bytes()))
+            assert outputs[0] == outputs[1]

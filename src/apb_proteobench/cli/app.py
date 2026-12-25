@@ -22,6 +22,7 @@ from apb_fasta.api import (
     FastaAnnotationReports,
     FastaAnnotationResult,
     FastaAnnotator,
+    infer_proteins,
 )
 from cyclopts import App, Parameter
 from loguru import logger
@@ -97,6 +98,13 @@ class RunCliOptions:
         str,
         Parameter(help=LAYER_HELP),
     ] = PRIMARY_LAYER_NAME
+    infer_proteins: Annotated[
+        bool,
+        Parameter(
+            negative=False,
+            help="Add Prozor assignments without changing the scoring protein source",
+        ),
+    ] = False
     proteins: Annotated[
         Literal["matched", "vendor"],
         Parameter(help=PROTEINS_HELP),
@@ -328,7 +336,7 @@ def run_quant(
         return 1
     try:
         _require_new_target(data, options.output)
-        timing_targets = _run_timing_targets(options.timings_dir)
+        timing_targets = _run_timing_targets(options.timings_dir, inference=options.infer_proteins)
         _require_new_timing_targets(timing_targets)
         conversion = _convert_and_verify(
             data,
@@ -345,6 +353,12 @@ def run_quant(
         seconds["load_module"] = perf_counter() - started
         started = perf_counter()
         parsed = conversion.verified.parsed
+        if options.infer_proteins:
+            inferred = infer_proteins(parsed, include_relations=options.output.suffix != ".h5ad")
+            parsed = inferred.parsed
+            seconds["infer_proteins"] = perf_counter() - started
+            logger.info("Protein inference {}", inferred.reports.inference)
+            started = perf_counter()
         result = ProteoBenchAnalyzer(
             loaded_module,
             layers=_layer_names(options.layer, parsed, loaded_module),
@@ -481,13 +495,14 @@ def _load_module(module: str, /) -> LoadedModule:
     return load_packaged_module(module)
 
 
-def _run_timing_targets(directory: Path | None) -> dict[str, Path]:
+def _run_timing_targets(directory: Path | None, *, inference: bool = False) -> dict[str, Path]:
     """Name each optional timing artifact of the integrated run."""
     if directory is None:
         return {}
     return {
         "apb2": directory / "apb2.convert.timings.json",
         "fasta": directory / "apb-fasta.verify-peptides.timings.json",
+        **({"inference": directory / "apb-fasta.infer-proteins.timings.json"} if inference else {}),
         "proteobench": directory / "apb-proteobench.benchmark.timings.json",
     }
 
@@ -523,6 +538,13 @@ def _write_run_timings(
         operation="verify-peptides",
         phases=tuple((name, seconds[name]) for name in ("load_database", "verify_peptides")),
     )
+    if "inference" in targets:
+        write_tool_timings(
+            targets["inference"],
+            tool="apb-fasta",
+            operation="infer-proteins",
+            phases=(("infer_proteins", seconds["infer_proteins"]),),
+        )
     names = ["load_module", "analyze", "write"]
     if exported:
         names.append("export")

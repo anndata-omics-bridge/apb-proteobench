@@ -74,3 +74,7 @@ The in-memory model keeps root provenance in `ParsedLevels.metadata["proteobench
 
 These readers consume APB2-authored results; they are not general importers for arbitrary AnnData,
 MuData, Parquet, or DuckDB files. Use APB2 vendor conversion to create the initial result.
+
+### Inferred groups
+
+With `run quant --infer-proteins`, APB FASTA adds the feature-aligned `fasta_inference` table with Prozor assignments, group sizes and exclusion status. Collection outputs additionally link the assigned features to the inferred group table. These assignments are independent of the scoring choice between matched FASTA and vendor proteins.
